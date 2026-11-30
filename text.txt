@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AMF — Army Files</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="AMF" />
+
+  <link rel="icon" type="image/jpeg" href="logo.jpg" />
+  <link rel="apple-touch-icon" href="logo.jpg" />
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0b0f0c;
+      --card: #131a15;
+      --line: #263329;
+      --text: #eef4ef;
+      --muted: #9fb0a3;
+      --accent: #2e8b57;
+      --danger: #b83b3b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .logo-img {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    h1, h2, h3 { margin: 0 0 8px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-top: 10px; margin-bottom: 4px; }
+    input, textarea, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #0d130f;
+      color: var(--text);
+      font-size: 14px;
+    }
+    textarea { min-height: 90px; resize: vertical; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    button {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 0;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: #1e2a21; color: var(--text); border: 1px solid var(--line); }
+    button.danger { background: var(--danger); }
+    .status {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #0d130f;
+      border: 1px solid var(--line);
+      font-size: 13px;
+    }
+    .item {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-top: 8px;
+      background: #0e1410;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <img id="appLogo" src="logo.jpg" alt="AMF Logo" class="logo-img" />
+      <div>
+        <h1>AMF — Army Files</h1>
+        <div class="muted" id="syncBadge">Server: Ready for Supabase connection</div>
+      </div>
+    </div>
+
+    <div id="authCard" class="card">
+      <h2>Sign In or Create Account</h2>
+      <p class="muted">Enter your name and email to save your account and records on Supabase.</p>
+
+      <label for="fullNameInput">Full Name / Rank</label>
+      <input id="fullNameInput" type="text" placeholder="Example: Office Commander" />
+
+      <label for="emailInput">Email</label>
+      <input id="emailInput" type="email" placeholder="name@example.com" />
+
+      <label for="roleInput">Role</label>
+      <select id="roleInput">
+        <option value="admin">Admin</option>
+        <option value="officer">Officer</option>
+      </select>
+
+      <div class="row">
+        <button id="btnRegisterLogin">Continue to Server</button>
+        <button id="btnQuickLocal" class="secondary">Local Mode</button>
+      </div>
+      <div id="authStatus" class="status">Enter your account details to continue.</div>
+    </div>
+
+    <div id="appCard" class="hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div>
+            <h2 id="activeUserTitle">Account</h2>
+            <div class="muted" id="activeUserSub"></div>
+          </div>
+          <div class="row" style="margin-top:0;">
+            <button id="btnPullCloud" class="secondary">Pull from Server</button>
+            <button id="btnPushCloud">Save to Server</button>
+            <button id="btnLogout" class="danger">Logout</button>
+          </div>
+        </div>
+        <div id="cloudStatus" class="status">Ready to sync records with server.</div>
+      </div>
+
+      <div class="card">
+        <h3>Add New File / Record</h3>
+        <label for="recordTitleInput">File / Unit Title</label>
+        <input id="recordTitleInput" type="text" placeholder="Example: Roster / Dispatch Note" />
+
+        <label for="recordNotesInput">Details / Notes</label>
+        <textarea id="recordNotesInput" placeholder="Write record details here..."></textarea>
+
+        <div class="row">
+          <button id="btnAddRecord">Add & Save</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Saved Records (<span id="recordCount">0</span>)</h3>
+        <div id="recordsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://fuyhnixtksxmtehvmgab.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_0fKKLZXV6naJGdtDyKCWMQ_w6gXH_u2";
+
+    const hasValidKey =
+      SUPABASE_PUBLISHABLE_KEY &&
+      !SUPABASE_PUBLISHABLE_KEY.includes("PASTE_YOUR_FULL_PUBLISHABLE_KEY");
+
+    const sb = hasValidKey
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+      : null;
+
+    const LOCAL_SESSION_KEY = "AMF_ACTIVE_SESSION_V1";
+    const LOCAL_STATE_PREFIX = "AMF_STATE_V1_";
+
+    let currentAccount = null;
+    let currentRecords = [];
+
+    const els = {
+      syncBadge: document.getElementById("syncBadge"),
+      authCard: document.getElementById("authCard"),
+      appCard: document.getElementById("appCard"),
+      fullNameInput: document.getElementById("fullNameInput"),
+      emailInput: document.getElementById("emailInput"),
+      roleInput: document.getElementById("roleInput"),
+      btnRegisterLogin: document.getElementById("btnRegisterLogin"),
+      btnQuickLocal: document.getElementById("btnQuickLocal"),
+      authStatus: document.getElementById("authStatus"),
+      activeUserTitle: document.getElementById("activeUserTitle"),
+      activeUserSub: document.getElementById("activeUserSub"),
+      btnPullCloud: document.getElementById("btnPullCloud"),
+      btnPushCloud: document.getElementById("btnPushCloud"),
+      btnLogout: document.getElementById("btnLogout"),
+      cloudStatus: document.getElementById("cloudStatus"),
+      recordTitleInput: document.getElementById("recordTitleInput"),
+      recordNotesInput: document.getElementById("recordNotesInput"),
+      btnAddRecord: document.getElementById("btnAddRecord"),
+      recordCount: document.getElementById("recordCount"),
+      recordsList: document.getElementById("recordsList")
+    };
+
+    function setSyncBadge(text) {
+      els.syncBadge.textContent = text;
+    }
+
+    function setAuthStatus(text) {
+      els.authStatus.textContent = text;
+    }
+
+    function setCloudStatus(text) {
+      els.cloudStatus.textContent = text;
+    }
+
+    function saveLocalBackup(email, records) {
+      localStorage.setItem(
+        LOCAL_STATE_PREFIX + email.toLowerCase(),
+        JSON.stringify({ records, updatedAt: new Date().toISOString() })
+      );
+    }
+
+    function loadLocalBackup(email) {
+      try {
+        const raw = localStorage.getItem(LOCAL_STATE_PREFIX + email.toLowerCase());
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed.records) ? parsed.records : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function renderRecords() {
+      els.recordCount.textContent = String(currentRecords.length);
+      if (!currentRecords.length) {
+        els.recordsList.innerHTML = `<p class="muted">No records added yet.</p>`;
+        return;
+      }
+      els.recordsList.innerHTML = currentRecords
+        .map(
+          (item, idx) => `
+          <div class="item">
+            <strong>${escapeHtml(item.title)}</strong>
+            <div class="muted">${escapeHtml(item.date || "")}</div>
+            <p style="margin:6px 0 8px;">${escapeHtml(item.notes || "")}</p>
+            <button class="danger" onclick="deleteRecord(${idx})">Delete</button>
+          </div>`
+        )
+        .join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function syncToCloud() {
+      if (!currentAccount) return;
+      const email = currentAccount.email.toLowerCase();
+      saveLocalBackup(email, currentRecords);
+
+      if (!sb) {
+        setCloudStatus("Saved to local storage (Publishable key not set).");
+        return;
+      }
+
+      const { error } = await sb.from("amf_state").upsert(
+        {
+          owner_email: email,
+          payload: { records: currentRecords },
+          updated_at: new Date().toISOString()
+        },
+        { onConflict: "owner_email" }
+      );
+
+      if (error) {
+        setCloudStatus("Server error: " + error.message);
+      } else {
+        setCloudStatus("Saved to Supabase server.");
+      }
+    }
+
+    async function pullFromCloud() {
+      if (!currentAccount) return;
+      const email = currentAccount.email.toLowerCase();
+      currentRecords = loadLocalBackup(email);
+      renderRecords();
+
+      if (!sb) {
+        setCloudStatus("Loaded from local storage.");
+        return;
+      }
+
+      const { data, error } = await sb
+        .from("amf_state")
+        .select("payload")
+        .eq("owner_email", email)
+        .maybeSingle();
+
+      if (error) {
+        setCloudStatus("Could not pull from server: " + error.message);
+        return;
+      }
+
+      if (data && data.payload && Array.isArray(data.payload.records)) {
+        currentRecords = data.payload.records;
+        saveLocalBackup(email, currentRecords);
+        renderRecords();
+        setCloudStatus("Synced from Supabase server.");
+      } else {
+        setCloudStatus("No cloud records yet for this account.");
+      }
+    }
+
+    async function enterApp(account, mode) {
+      currentAccount = account;
+      localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify({ account, mode }));
+      els.authCard.classList.add("hidden");
+      els.appCard.classList.remove("hidden");
+      els.activeUserTitle.textContent = account.full_name || account.email;
+      els.activeUserSub.textContent = `${account.email} • ${account.role || "admin"} • ${
+        mode === "cloud" ? "Server Sync" : "Local Mode"
+      }`;
+      await pullFromCloud();
+    }
+
+    els.btnRegisterLogin.addEventListener("click", async () => {
+      const email = els.emailInput.value.trim().toLowerCase();
+      const fullName = els.fullNameInput.value.trim() || email.split("@")[0];
+      const role = els.roleInput.value;
+
+      if (!email || !email.includes("@")) {
+        setAuthStatus("Please enter a valid email address.");
+        return;
+      }
+
+      if (!sb) {
+        setAuthStatus("Publishable key not set — entering local mode.");
+        await enterApp({ email, full_name: fullName, role }, "local");
+        return;
+      }
+
+      setAuthStatus("Connecting to Supabase...");
+      const { data, error } = await sb
+        .from("amf_accounts")
+        .upsert({ email, full_name: fullName, role }, { onConflict: "email" })
+        .select()
+        .single();
+
+      if (error) {
+        setAuthStatus("Error: " + error.message);
+        return;
+      }
+
+      await enterApp(data, "cloud");
+    });
+
+    els.btnQuickLocal.addEventListener("click", async () => {
+      const email = (els.emailInput.value.trim() || "local@amf.local").toLowerCase();
+      const fullName = els.fullNameInput.value.trim() || "Local User";
+      await enterApp({ email, full_name: fullName, role: els.roleInput.value }, "local");
+    });
+
+    els.btnAddRecord.addEventListener("click", async () => {
+      const title = els.recordTitleInput.value.trim();
+      const notes = els.recordNotesInput.value.trim();
+      if (!title && !notes) return;
+
+      currentRecords.unshift({
+        title: title || "New Record",
+        notes,
+        date: new Date().toLocaleString()
+      });
+
+      els.recordTitleInput.value = "";
+      els.recordNotesInput.value = "";
+      renderRecords();
+      await syncToCloud();
+    });
+
+    window.deleteRecord = async function (index) {
+      currentRecords.splice(index, 1);
+      renderRecords();
+      await syncToCloud();
+    };
+
+    els.btnPushCloud.addEventListener("click", syncToCloud);
+    els.btnPullCloud.addEventListener("click", pullFromCloud);
+
+    els.btnLogout.addEventListener("click", () => {
+      localStorage.removeItem(LOCAL_SESSION_KEY);
+      currentAccount = null;
+      currentRecords = [];
+      els.appCard.classList.add("hidden");
+      els.authCard.classList.remove("hidden");
+      setAuthStatus("Logged out.");
+    });
+
+    (async function init() {
+      setSyncBadge(
+        sb
+          ? "Server: Connected to Supabase (amf-files)"
+          : "Server: Add Publishable key to connect Supabase"
+      );
+
+      try {
+        const savedSession = localStorage.getItem(LOCAL_SESSION_KEY);
+        if (savedSession) {
+          const { account, mode } = JSON.parse(savedSession);
+          if (account && account.email) {
+            await enterApp(account, mode || (sb ? "cloud" : "local"));
+          }
+        }
+      } catch {
+        // Ignore invalid session storage
+      }
+    })();
+  </script>
+</body>
+</html>
